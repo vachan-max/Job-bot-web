@@ -5,6 +5,9 @@ services:
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: CORS_ORIGINS
+        value: https://job-bot-web-1.onrender.com
 
   - type: web
     name: job-bot-frontend
@@ -12,6 +15,9 @@ services:
     rootDir: frontend
     buildCommand: npm install && npm run build
     staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://job-bot-web-ekwq.onrender.com
     routes:
       - type: rewrite
         source: /*

@@ -73,10 +73,6 @@
 .jf-score::before{content:"";position:absolute;inset:3px;border-radius:50%;background:#faf9f5}
 .jf-score strong{font-size:11px;z-index:1}
 .jf-score span{display:none}
-.jf-job-cover{margin-top:18px;padding-top:16px;border-top:1px solid #d9d3cb}
-.jf-job-cover button{border:0;background:transparent;padding:0;color:#596d83;font:600 13px Inter,sans-serif;cursor:pointer}
-.jf-job-cover button:disabled{cursor:wait;opacity:.7}
-.jf-cover-letter{margin-top:12px;color:#4d4a45;font-size:13px;line-height:1.65;max-width:900px}
 .jf-job-source{margin-top:12px;color:#88837b;font-size:11px}
 @media(max-width:650px){.jf-job-heading{align-items:flex-start;flex-direction:column}.jf-job-actions{width:100%;justify-content:space-between;gap:12px}.jf-score-wrap{flex-direction:row}.jf-job-title-block h3{flex-basis:100%}}
 .jf-card-error{margin:9px 0 0;color:#a33d31;font-size:12px}

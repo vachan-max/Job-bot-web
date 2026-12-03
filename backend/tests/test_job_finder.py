@@ -1,7 +1,11 @@
 import json
 import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import AsyncMock, Mock, patch
+
+import requests
 
 from models.job_finder import JobSearchFilters
 from services.job_finder.interpreter import interpret_filters, is_job_related
@@ -127,12 +131,26 @@ class ProviderTests(unittest.TestCase):
             "detected_extensions": {"posted_at": "2 days ago"},
         }]}
         response.raise_for_status.return_value = None
-        with patch.dict(os.environ, {"SERPAPI_API_KEY": "test-key"}), patch("services.job_finder.providers.serpapi.requests.get", return_value=response):
+        with patch.dict(os.environ, {"SERPAPI_API_KEY": "test-key"}), patch("services.job_finder.providers.serpapi._session.get", return_value=response), patch("services.job_finder.providers.serpapi._write_cache"):
             jobs = serpapi.search_jobs(JobSearchFilters(job_titles=["Risk Analyst"]).model_dump())
         self.assertEqual(jobs[0]["apply_link"], "https://careers.example/1")
         self.assertEqual(jobs[0]["source_url"], "https://jobs.example/1")
         self.assertEqual(jobs[0]["posted_at"], "2 days ago")
         self.assertEqual(jobs[0]["industry"], "")
+
+    def test_serpapi_retries_read_timeout_and_returns_empty(self):
+        filters = JobSearchFilters(job_titles=["Nurse"], locations=["Mumbai"]).model_dump()
+        with tempfile.TemporaryDirectory() as cache_dir:
+            cache_path = os.path.join(cache_dir, "cache.json")
+            with patch.dict(os.environ, {"SERPAPI_API_KEY": "secret-test-key"}), \
+                 patch.object(serpapi, "SERPAPI_CACHE_PATH", Path(cache_path)), \
+                 patch("services.job_finder.providers.serpapi._session.get", side_effect=requests.ReadTimeout("read timed out")) as get, \
+                 patch("services.job_finder.providers.serpapi.time.sleep"):
+                jobs = serpapi.search_jobs(filters)
+
+        self.assertEqual(jobs, [])
+        self.assertEqual(get.call_count, 4)
+        self.assertEqual(get.call_args.kwargs["timeout"], (5.0, 60.0))
 
     def test_missing_serpapi_key_is_reported(self):
         with patch.dict(os.environ, {}, clear=True), self.assertRaises(serpapi.ProviderError):

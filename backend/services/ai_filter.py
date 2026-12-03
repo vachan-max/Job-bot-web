@@ -26,18 +26,18 @@ def score_job(job: dict, preferences: dict, resume_text: str = "") -> dict:
 
     # ── 1. Preference match score ─────────────────────────
     pref_prompt = f"""You are a job matching AI. Score this job from 0-100.
-Candidate wants : {preferences.get('job_title')} role
-Experience      : {preferences.get('experience')}
-Skills          : {preferences.get('skills')}
-Job Title       : {title}
-Company         : {company}
-Description     : {description}
-Scoring guide:
-85-100 = excellent match (same role, matching skills, right experience level)
-70-84  = good match (similar role, most skills match)
-50-69  = partial match (related role, some skills overlap)
-0-49   = poor match
-Reply with ONLY a number 0-100. Nothing else."""
+    Candidate wants : {preferences.get('job_title')} role
+    Experience      : {preferences.get('experience')}
+    Skills          : {preferences.get('skills')}
+    Job Title       : {title}
+    Company         : {company}
+    Description     : {description}
+    Scoring guide:
+    85-100 = excellent match (same role, matching skills, right experience level)
+    70-84  = good match (similar role, most skills match)
+    50-69  = partial match (related role, some skills overlap)
+    0-49   = poor match
+    Reply with ONLY a number 0-100. Nothing else."""
 
     try:
         raw_pref = _ask_groq(pref_prompt)
@@ -56,17 +56,17 @@ Reply with ONLY a number 0-100. Nothing else."""
         return job
 
     resume_prompt = f"""You are a resume screening AI.
-RESUME (candidate's actual experience and skills):
-{resume_text[:800]}
-JOB POSTING:
-Title      : {title}
-Company    : {company}
-Description: {description}
-How well does this resume match this job? Consider:
-- Skills overlap (programming languages, frameworks, tools)
-- Experience level match
-- Domain/industry relevance
-Reply with ONLY a number 0-100. Nothing else."""
+    RESUME (candidate's actual experience and skills):
+    {resume_text[:800]}
+    JOB POSTING:
+    Title      : {title}
+    Company    : {company}
+    Description: {description}
+    How well does this resume match this job? Consider:
+    - Skills overlap (programming languages, frameworks, tools)
+    - Experience level match
+    - Domain/industry relevance
+    Reply with ONLY a number 0-100. Nothing else."""
 
     try:
         raw_match     = _ask_groq(resume_prompt)

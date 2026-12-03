@@ -35,29 +35,6 @@ async def update_my_profile(profile: UserProfile, user_data: dict = Depends(veri
     return {"message": "Profile updated successfully"}
 
 
-@router.get("/me/preferences")
-async def get_preferences(user_data: dict = Depends(verify_token)):
-    firebase_uid = user_data.get("uid")
-    user = await users_col.find_one({"firebase_uid": firebase_uid})
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-    prefs = await preferences_col.find_one({"user_id": str(user["_id"])})
-    if not prefs:
-        return {
-            "job_title"       : "full-stack developer",
-            "location"        : "Bangalore",
-            "experience"      : "0-2 years",
-            "skills"          : "Python, JavaScript, React, Node.js",
-            "min_score"       : 70,
-            "schedule_time"   : "09:00",
-            "use_ai_filter"   : True,
-            "use_cover_letter": True,
-            "use_resume_match": True,
-            "send_whatsapp"   : True,
-        }
-    return serialize_doc(prefs)
-
-
 @router.put("/me/preferences")
 async def update_preferences(prefs: JobPreferences, user_data: dict = Depends(verify_token)):
     firebase_uid = user_data.get("uid")
@@ -76,7 +53,6 @@ async def update_preferences(prefs: JobPreferences, user_data: dict = Depends(ve
             "min_score"       : prefs.min_score,
             "schedule_time"   : prefs.schedule_time,
             "use_ai_filter"   : prefs.use_ai_filter,
-            "use_cover_letter": prefs.use_cover_letter,
             "use_resume_match": prefs.use_resume_match,
             "send_whatsapp"   : prefs.send_whatsapp,
             "updated_at"      : datetime.utcnow(),

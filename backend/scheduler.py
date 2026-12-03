@@ -7,7 +7,6 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from config import users_col, preferences_col, job_alerts_col, job_links_col, job_searches_col, job_search_results_col, scheduled_job_links_col
 from services.job_fetcher import fetch_jobs
 from services.ai_filter import filter_jobs
-from services.cover_letter import generate_cover_letter
 from services.email_sender import send_email, send_no_jobs_email
 from services.rate_limiter import check_and_increment
 from services.resume_parser import get_resume_text
@@ -270,14 +269,12 @@ async def run_for_user(user: dict, prefs: dict):
     name       = user.get("name", "User")
     user_email = user.get("email", "")
     user_id    = str(user["_id"])
-    your_name  = os.getenv("YOUR_NAME", name)
 
     use_ai_filter     = prefs.get("use_ai_filter",    True)
-    use_cover_letter  = prefs.get("use_cover_letter", True)
     send_email_toggle = prefs.get("send_whatsapp",    True)
 
     print(f"\n[scheduler] Running for {name} → {user_email}")
-    print(f"[scheduler] Toggles: AI:{use_ai_filter} | CoverLetter:{use_cover_letter} | Email:{send_email_toggle}")
+    print(f"[scheduler] Toggles: AI:{use_ai_filter} | Email:{send_email_toggle}")
 
     if not user_email:
         print(f"[scheduler] No email for {name} — skipping")
@@ -345,18 +342,7 @@ async def run_for_user(user: dict, prefs: dict):
         else:
             print(f"[scheduler] AI filter SKIPPED")
 
-        # ── Step 4: Cover letters — only if toggle ON ─────
-        if use_cover_letter:
-            cover_check = await check_and_increment("groq", cost=5, user_id=user_id)
-            if not cover_check["allowed"]:
-                print(f"[scheduler] {cover_check['reason']} — skipping cover letters for {name}")
-                return
-            jobs = [generate_cover_letter(job, prefs, your_name, resume_text=resume_text) for job in jobs]
-            print(f"[scheduler] Cover letters generated")
-        else:
-            print(f"[scheduler] Cover letter SKIPPED")
-
-        # ── Step 5: Email — only if toggle ON ────────────
+        # ── Step 4: Email — only if toggle ON ────────────
         if send_email_toggle:
             email_check = await check_and_increment("email", cost=1, user_id=user_id)
             if not email_check["allowed"]:
@@ -377,7 +363,6 @@ async def run_for_user(user: dict, prefs: dict):
                 "location"     : job.get("location", ""),
                 "ai_score"     : job.get("ai_score", 0),
                 "match_percent": job.get("match_percent", 0),
-                "cover_letter" : job.get("cover_letter", ""),
                 "apply_link"   : job.get("apply_link", ""),
                 "sent_at"      : now,
             }

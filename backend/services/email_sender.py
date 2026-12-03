@@ -9,116 +9,55 @@ resend.api_key = os.getenv("RESEND_API_KEY")
 FROM_EMAIL     = os.getenv("RESEND_FROM", "onboarding@resend.dev")
 
 
-def _score_color(score: int) -> str:
-    if score >= 80: return "#10b981"
-    if score >= 60: return "#f59e0b"
-    return "#ef4444"
-
-def _match_color(match: int) -> str:
-    if match >= 70: return "#10b981"
-    if match >= 40: return "#f59e0b"
-    return "#ef4444"
-
-def _score_emoji(score: int) -> str:
-    if score >= 80: return "🟢"
-    if score >= 60: return "🟡"
-    return "🔴"
-
-def _match_emoji(match: int) -> str:
-    if match >= 70: return "✅"
-    if match >= 40: return "🔶"
-    return "❌"
-
-def _build_job_card(i: int, job: dict, show_ai: bool, show_match: bool, show_cover: bool) -> str:
-    title      = job.get("job_title")     or "Job"
-    company    = job.get("company")       or "Company"
-    location   = job.get("location")      or "N/A"
-    ai_score   = job.get("ai_score")      or 0
-    match_pct  = job.get("match_percent") or 0
-    apply_link = job.get("apply_link")    or "#"
-    skills_gap = job.get("skills_gap")    or ""
-    cover      = job.get("cover_letter")  or ""
+def _build_job_card(i: int, job: dict, show_match: bool) -> str:
+    title      = html.escape(str(job.get("job_title") or "Job"))
+    company    = html.escape(str(job.get("company") or "Company"))
+    location   = html.escape(str(job.get("location") or "N/A"))
+    match_pct  = job.get("match_percent", job.get("match_score", 0))
+    match_pct  = int(match_pct) if isinstance(match_pct, (int, float)) else 0
+    apply_link = html.escape(str(job.get("apply_link") or "#"), quote=True)
+    skills_gap = html.escape(str(job.get("skills_gap") or ""))
 
     score_section = ""
-    if show_ai:
-        score_section += f"""
-        <span style="background:{_score_color(ai_score)}18; color:{_score_color(ai_score)};
-            padding:4px 12px; border-radius:99px; font-size:13px; font-weight:600;
-            border:1px solid {_score_color(ai_score)}40;">
-            {_score_emoji(ai_score)} AI Score: {ai_score}/100
-        </span>
-        """
     if show_match:
         score_section += f"""
-        <span style="background:{_match_color(match_pct)}18; color:{_match_color(match_pct)};
-            padding:4px 12px; border-radius:99px; font-size:13px; font-weight:600;
-            border:1px solid {_match_color(match_pct)}40; margin-left:8px;">
-            {_match_emoji(match_pct)} Resume Match: {match_pct}%
-        </span>
+        <p style="color:#55704b;margin:18px 0 0;font-size:14px;">Resume match: {match_pct}%</p>
         """
 
     skills_section = ""
     if skills_gap:
-        skills_section = f"""
-        <div style="margin-top:12px; padding:10px 14px; background:#fffbeb;
-            border-radius:10px; border:1px solid #fde68a;">
-            <span style="font-size:12px; color:#92400e; font-weight:500;">
-                📚 Skills to learn: {skills_gap}
-            </span>
-        </div>
-        """
+        skills_section = f'<p style="color:#4b5563;font-size:13px;margin:10px 0 0;">Skills to learn: {skills_gap}</p>'
 
-    cover_section = ""
-    if show_cover and cover:
-        cover_section = f"""
-        <div style="margin-top:14px; padding:14px 16px; background:#f8f9fc;
-            border-radius:10px; border:1px solid #e5e7eb;">
-            <p style="font-size:12px; font-weight:600; color:#6b7280;
-                margin-bottom:8px; text-transform:uppercase; letter-spacing:0.05em;">
-                ✉️ Cover Letter
-            </p>
-            <p style="font-size:13px; color:#374151; line-height:1.7; margin:0;">
-                {cover}
-            </p>
-        </div>
-        """
+    reasons = job.get("match_reasons") or job.get("match_explanations") or []
+    if isinstance(reasons, str):
+        reasons = [reasons]
+    reasons = [html.escape(str(reason)) for reason in reasons[:3] if str(reason).strip()]
+    explanation_section = ""
+    if show_match and reasons:
+        explanation_section = "<ul style=\"margin:8px 0 0;padding-left:20px;color:#4b5563;font-size:13px;line-height:1.6\">" + "".join(
+            f"<li style=\"margin:3px 0\">{reason}</li>" for reason in reasons
+        ) + "</ul>"
 
     return f"""
-    <div style="background:#ffffff; border:1px solid #e5e7eb; border-radius:16px;
-        padding:20px 24px; margin-bottom:16px;
-        box-shadow:0 2px 8px rgba(0,0,0,0.04);">
-        <div style="display:flex; align-items:center; justify-content:space-between;
-            margin-bottom:6px; flex-wrap:wrap; gap:8px;">
-            <h2 style="font-size:16px; font-weight:700; color:#111827; margin:0;">
-                {i}. {title}
-            </h2>
-        </div>
-        <p style="font-size:13px; color:#6b7280; margin:0 0 12px;">
-            🏢 {company} &nbsp;·&nbsp; 📍 {location}
-        </p>
-        <div style="margin-bottom:14px;">
-            {score_section}
-        </div>
+    <div style="background:#ffffff;border:1px solid #e5e7eb;border-radius:16px;padding:20px;margin:16px 0;">
+        <h2 style="font-size:20px;font-weight:700;color:#111827;margin:0 0 14px;">{title}</h2>
+        <p style="font-size:16px;color:#6b7280;margin:0;">{company} · {location}</p>
+        {score_section}
         {skills_section}
-        {cover_section}
-        <div style="margin-top:16px;">
-            <a href="{apply_link}" target="_blank"
-                style="display:inline-block; padding:10px 22px; background:#6366f1;
-                color:#ffffff; border-radius:10px; font-size:13px; font-weight:600;
-                text-decoration:none;">
-                Apply Now →
+        {explanation_section}
+        <div style="margin-top:18px;">
+            <a href="{apply_link}" target="_blank" style="display:inline-block;padding:14px 18px;background:#cf765d;color:#fff;border-radius:10px;font-size:14px;text-decoration:none;">
+                View job
             </a>
         </div>
     </div>
     """
 
-def _build_html(jobs: list, prefs: dict) -> str:
-    show_ai    = prefs.get("use_ai_filter",   True)
+def _build_html(jobs: list, prefs: dict, heading: str = "New jobs", scheduled: bool = False) -> str:
     show_match = prefs.get("use_resume_match", True)
-    show_cover = prefs.get("use_cover_letter", True)
 
     cards = "".join(
-        _build_job_card(i+1, job, show_ai, show_match, show_cover)
+        _build_job_card(i+1, job, show_match)
         for i, job in enumerate(jobs)
     )
 
@@ -126,27 +65,12 @@ def _build_html(jobs: list, prefs: dict) -> str:
     <!DOCTYPE html>
     <html>
     <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>
-    <body style="margin:0; padding:0; background:#f3f4f6; font-family:'Segoe UI',Arial,sans-serif;">
-        <div style="max-width:620px; margin:32px auto; padding:0 16px;">
-            <div style="background:linear-gradient(135deg,#6366f1,#8b5cf6);
-                border-radius:20px 20px 0 0; padding:28px 32px; text-align:center;">
-                <h1 style="color:#ffffff; font-size:24px; font-weight:700;
-                    margin:0 0 6px; letter-spacing:-0.025em;">
-                    🔔 Job Bot Alert
-                </h1>
-                <p style="color:rgba(255,255,255,0.85); font-size:14px; margin:0;">
-                    Found <strong>{len(jobs)} job{'s' if len(jobs) > 1 else ''}</strong> matching your profile today
-                </p>
-            </div>
-            <div style="background:#f8f9fc; padding:24px 0;">
+    <body style="margin:0;padding:0;background:#f6f5f1;font-family:Arial,sans-serif;color:#111827;">
+        <div style="max-width:800px;margin:20px auto;padding:0 25px;">
+            <h1 style="font-size:32px;margin:0 0 26px;font-weight:700;">{html.escape(heading)}</h1>
+            <p style="font-size:16px;margin:0 0 18px;">We found {len(jobs)} new jobs {"in your scheduled search" if scheduled else "matching your profile"}.</p>
+            <div>
                 {cards}
-            </div>
-            <div style="background:#ffffff; border-radius:0 0 20px 20px;
-                border-top:1px solid #e5e7eb; padding:20px 32px; text-align:center;">
-                <p style="font-size:12px; color:#9ca3af; margin:0;">
-                    Sent by <strong style="color:#6366f1;">PingScore Job Bot</strong> ·
-                    Manage preferences at your dashboard
-                </p>
             </div>
         </div>
     </body>
@@ -154,7 +78,7 @@ def _build_html(jobs: list, prefs: dict) -> str:
     """
 
 
-def send_email(jobs: list, to_email: str, prefs: dict = None):
+def _send_jobs_email(jobs: list, to_email: str, prefs: dict = None, heading: str = "New jobs", scheduled: bool = False):
     if not jobs:
         return False
 
@@ -162,12 +86,12 @@ def send_email(jobs: list, to_email: str, prefs: dict = None):
         prefs = {}
 
     try:
-        html = _build_html(jobs, prefs)
+        html = _build_html(jobs, prefs, heading=heading, scheduled=scheduled)
 
         params = {
             "from": f"PingScore Job Bot <{FROM_EMAIL}>",
             "to": [to_email],
-            "subject": f"🔔 PingScore — {len(jobs)} Job Alert{'s' if len(jobs) > 1 else ''} For You",
+            "subject": heading,
             "html": html,
         }
 
@@ -180,6 +104,10 @@ def send_email(jobs: list, to_email: str, prefs: dict = None):
         print(f"[email] FROM: {FROM_EMAIL}")
         print(f"[email] FROM field: PingScore Job Bot <{FROM_EMAIL}>")
         return False
+
+
+def send_email(jobs: list, to_email: str, prefs: dict = None):
+    return _send_jobs_email(jobs, to_email, prefs)
 
 
 def send_no_jobs_email(to_email: str, name: str, reason: str = ""):
@@ -225,37 +153,16 @@ def send_no_jobs_email(to_email: str, name: str, reason: str = ""):
 
 
 def send_scheduled_matches_email(jobs: list, to_email: str, search_label: str = "your saved search"):
-    """Send compact, escaped job cards for newly discovered scheduled matches."""
-    if not jobs:
+    """Send scheduled matches through the same email template as other alerts."""
+    normalized_jobs = []
+    for job in jobs:
+        normalized = dict(job)
+        if normalized.get("match_percent") is None and normalized.get("match_score") is not None:
+            normalized["match_percent"] = normalized["match_score"]
+        if not normalized.get("match_reasons") and normalized.get("match_explanations"):
+            normalized["match_reasons"] = normalized["match_explanations"]
+        normalized_jobs.append(normalized)
+
+    if not normalized_jobs:
         return False
-    try:
-        cards = []
-        for job in jobs:
-            title = html.escape(str(job.get("job_title") or "Job"))
-            company = html.escape(str(job.get("company") or "Company"))
-            location = html.escape(str(job.get("location") or "Location not listed"))
-            link = html.escape(str(job.get("apply_link") or "#"), quote=True)
-            score = job.get("match_score")
-            score_line = f'<p style="color:#55704b">Resume match: {int(score)}%</p>' if isinstance(score, (int, float)) else ""
-            reasons = job.get("match_reasons") or []
-            reason_list = "".join(f"<li>{html.escape(str(reason)[:180])}</li>" for reason in reasons[:3])
-            reason_html = f"<ul>{reason_list}</ul>" if reason_list else ""
-            cards.append(f'''<div style="padding:16px;margin:12px 0;background:#fff;border:1px solid #e5e7eb;border-radius:12px">
-                <h2 style="font-size:17px;margin:0 0 8px">{title}</h2><p style="color:#666;margin:0">{company} · {location}</p>
-                {score_line}{reason_html}<a href="{link}" style="display:inline-block;padding:9px 14px;background:#cc785c;color:#fff;text-decoration:none;border-radius:8px">View job</a>
-            </div>''')
-        html_body = f'''<!doctype html><html><body style="font-family:Arial,sans-serif;background:#f6f5f1;padding:20px">
-            <div style="max-width:620px;margin:auto"><h1>New jobs for {html.escape(search_label)}</h1>
-            <p>We found {len(jobs)} new job{'s' if len(jobs) != 1 else ''} in your scheduled search.</p>{''.join(cards)}
-            <p style="color:#888;font-size:12px">PingScore Job Finder</p></div></body></html>'''
-        response = resend.Emails.send({
-            "from": f"PingScore Job Bot <{FROM_EMAIL}>",
-            "to": [to_email],
-            "subject": f"PingScore — {len(jobs)} new job{'s' if len(jobs) != 1 else ''} for your search",
-            "html": html_body,
-        })
-        print(f"[email] Scheduled matches sent to {to_email} | id: {response['id']}")
-        return True
-    except Exception as exc:
-        print(f"[email] Scheduled matches email error: {exc}")
-        return False
+    return _send_jobs_email(normalized_jobs, to_email, {"use_resume_match": True}, heading=f"New jobs for {search_label}", scheduled=True)

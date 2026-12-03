@@ -46,6 +46,9 @@ export default function JobCard({ job, searchId, onDeleted }) {
   const reasons = normalizeReasons(job.match_reasons)
   const matches = reasons.filter(reason => !reason.gap)
   const gaps = reasons.filter(reason => reason.gap)
+  // Older saved results may have the posting URL in source_url only.
+  const postingUrl = job.apply_link || job.source_url
+  const postingLabel = job.apply_link ? 'Apply' : 'View posting'
   const description = job.description?.trim()
   const longDescription = Boolean(description && description.length > 520)
   const metadata = [
@@ -66,7 +69,7 @@ export default function JobCard({ job, searchId, onDeleted }) {
           <div className="jf-score" style={{ '--score': `${score ?? 0}%` }}><strong>{score === null ? '—' : `${score}%`}</strong></div>
           <span>{job.resume_missing || score === null ? 'Resume not found' : 'Resume Score'}</span>
         </div>
-        {job.apply_link && <a className="jf-apply" href={job.apply_link} target="_blank" rel="noopener noreferrer" aria-label={`Apply for ${job.job_title || 'this job'} (opens in a new tab)`}>Apply <Icon name="external" /></a>}
+        {postingUrl && <a className="jf-apply" href={postingUrl} target="_blank" rel="noopener noreferrer" aria-label={`${postingLabel} for ${job.job_title || 'this job'} (opens in a new tab)`}>{postingLabel} <Icon name="external" /></a>}
         {job._id && <div className="jf-delete-control">{confirmDelete ? <><span className="jf-delete-prompt">Remove this job?</span><button type="button" className="jf-delete-confirm" onClick={handleDelete} disabled={deleting}>{deleting ? 'Removing…' : 'Confirm'}</button><button type="button" className="jf-delete-cancel" onClick={() => setConfirmDelete(false)} disabled={deleting}>Cancel</button></> : <button type="button" className="jf-delete-job" onClick={() => setConfirmDelete(true)} disabled={deleting} aria-label="Delete job result" title="Delete job result"><Icon name="trash" /></button>}</div>}
       </div>
     </div>

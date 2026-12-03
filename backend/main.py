@@ -1,10 +1,12 @@
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from config import db
 from routes.auth  import router as auth_router
 from routes.users import router as users_router
-from routes.jobs  import router as jobs_router
+from routes.jobs import router as jobs_router
 from routes.job_finder import router as job_finder_router, saved_search_router, ensure_job_finder_indexes
 from scheduler import start_scheduler, clear_stale_search_locks
 
@@ -26,6 +28,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Job Bot API", version="1.0.0", lifespan=lifespan)
+
 
 ALLOWED_ORIGINS = [
     "http://localhost:5173",

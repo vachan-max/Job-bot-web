@@ -11,7 +11,6 @@ from models.job_finder import InterpretSearchRequest, InterpretSearchResponse, J
 from services.email_sender import send_email
 from services.job_finder.interpreter import OFF_TOPIC_MESSAGE, interpret_filters, is_job_related
 from services.job_finder.pipeline import score_jobs, canonical_link, discover_jobs
-from services.cover_letter import generate_cover_letter
 from services.rate_limiter import check_and_increment
 from services.resume_parser import get_resume_text
 from scheduler import calculate_next_run, SAVED_SEARCH_TIMEZONE
@@ -380,39 +379,6 @@ async def delete_search_result(search_id: str, result_id: str, user_data: dict =
         raise HTTPException(status_code=404, detail="Job result not found")
     await job_searches_col.update_one(search_filter, {"$inc": {"result_count": -1}})
     return {"message": "Job result deleted successfully"}
-
-
-@router.post("/searches/{search_id}/results/{result_id}/cover-letter")
-async def create_result_cover_letter(search_id: str, result_id: str, user_data: dict = Depends(verify_token)):
-    if not ObjectId.is_valid(search_id) or not ObjectId.is_valid(result_id):
-        raise HTTPException(status_code=400, detail="Invalid search or result id")
-    user = await _get_user(user_data.get("uid", ""))
-    user_id = str(user["_id"])
-    result = await job_search_results_col.find_one({
-        "_id": ObjectId(result_id), "search_id": search_id, "user_id": user_id,
-    })
-    if not result:
-        raise HTTPException(status_code=404, detail="Job result not found")
-    if result.get("cover_letter"):
-        return {"cover_letter": result["cover_letter"]}
-
-    usage = await check_and_increment("groq", user_id=user_id)
-    if not usage["allowed"]:
-        raise HTTPException(status_code=429, detail=usage["reason"])
-    preferences = await preferences_col.find_one({"user_id": user_id}) or {}
-    resume_text = await get_resume_text(user_id)
-    candidate_name = user.get("name") or user.get("display_name") or "Candidate"
-    generated = await run_in_threadpool(
-        generate_cover_letter, result, preferences, candidate_name, resume_text=resume_text or ""
-    )
-    cover_letter = generated.get("cover_letter", "")
-    if not cover_letter or cover_letter == "Could not generate a cover letter.":
-        raise HTTPException(status_code=503, detail="Could not generate a cover letter right now. Please try again.")
-    await job_search_results_col.update_one(
-        {"_id": ObjectId(result_id), "search_id": search_id, "user_id": user_id},
-        {"$set": {"cover_letter": cover_letter, "cover_letter_generated_at": datetime.now(timezone.utc)}},
-    )
-    return {"cover_letter": cover_letter}
 
 
 @router.get("/searches/{search_id}/schedule")

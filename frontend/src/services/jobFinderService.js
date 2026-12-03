@@ -21,10 +21,6 @@ export async function getSearchResults(searchId) {
   return data.results || []
 }
 
-export async function generateCoverLetter(searchId, resultId) {
-  const { data } = await api.post(`/jobs/finder/searches/${searchId}/results/${resultId}/cover-letter`)
-  return data
-}
 
 export async function deleteSearchResult(searchId, resultId) {
   const { data } = await api.delete(`/jobs/finder/searches/${searchId}/results/${resultId}`)
