@@ -247,7 +247,7 @@ npm run build
 
 `render.yaml` describes two Render services: a Python API rooted at `backend/` and a static frontend rooted at `frontend/`. Configure the backend secrets and database/Firebase credentials in the backend service environment, then set the frontend's `VITE_API_URL` and Firebase web config in its build environment. Make sure the deployed frontend origin is allowed by the backend CORS configuration in `backend/main.py`.
 
-The frontend also includes `vercel.json` for single-page route fallback when deployed to Vercel. The backend `Dockerfile` can be used to build the API image.
+The frontend and the Backend are deployed using Render
 
 
 
